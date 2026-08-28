@@ -1,0 +1,24 @@
+pipeline {
+    agent any
+    tools{
+        maven 'mymaven'
+    }
+
+    stages {
+        stage('CODE') {
+            steps {
+                git branch: 'main', url: 'https://github.com/yashwanthreddy-devops/mini-games.git'
+            }
+        }
+        stage('BUILD'){
+            steps{
+                sh 'mvn clean package'
+            }
+        }
+        stage('DEPLOY'){
+            steps{
+                deploy adapters: [tomcat9(alternativeDeploymentContext: '', credentialsId: 'gameapp', path: '', url: 'http://54.196.43.133:8080/')], contextPath: 'gameapp', war: 'target/*.war'
+            }
+        }
+    }
+}
