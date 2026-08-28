@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Match - Casual Games Arcade</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+.mm-board {
+    display: grid;
+    grid-template-columns: repeat(4, 80px);
+    grid-gap: 10px;
+    margin-top: 10px;
+}
+.mm-card {
+    width: 80px;
+    height: 80px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #232739, #1b1e2b);
+    border: 1px solid rgba(255,255,255,0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2rem;
+    cursor: pointer;
+    perspective: 600px;
+}
+.mm-card .face {
+    transition: transform 0.2s;
+}
+.mm-card.hidden .face { opacity: 0; transform: scale(0.5); }
+.mm-card.matched { background: linear-gradient(135deg, #2f5942, #234433); cursor: default; }
+@media (max-width: 420px) {
+    .mm-board { grid-template-columns: repeat(4, 68px); }
+    .mm-card { width: 68px; height: 68px; font-size: 1.7rem; }
+}
+</style>
+</head>
+<body>
+<div class="game-page">
+    <a class="back-link" href="../">&larr; Back to Arcade</a>
+    <h1>🧠 Memory Match</h1>
+    <div class="scoreboard">
+        <span>Moves: <b id="moves">0</b></span>
+        <span>Matches: <b id="matches">0</b>/8</span>
+        <span>Best: <b id="best">--</b></span>
+    </div>
+    <div class="mm-board" id="board"></div>
+    <button class="control-btn" id="restartBtn">New Game</button>
+    <p class="hint" id="statusMsg">Flip two cards at a time to find matching pairs.</p>
+</div>
+
+<script>
+const EMOJIS = ['🍕','🚀','🎈','🐳','🎮','🌟','🍩','🎧'];
+const boardEl = document.getElementById('board');
+const movesEl = document.getElementById('moves');
+const matchesEl = document.getElementById('matches');
+const bestEl = document.getElementById('best');
+const statusEl = document.getElementById('statusMsg');
+
+let cards, flipped, matchedCount, moves, lock;
+
+function loadBest() {
+    const v = localStorage.getItem('memory_best');
+    return v ? parseInt(v, 10) : null;
+}
+function saveBest(v) { localStorage.setItem('memory_best', String(v)); }
+
+function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
+function init() {
+    const deck = shuffle([...EMOJIS, ...EMOJIS]);
+    cards = deck.map((emoji, idx) => ({ id: idx, emoji, isFlipped: false, isMatched: false }));
+    flipped = [];
+    matchedCount = 0;
+    moves = 0;
+    lock = false;
+    movesEl.textContent = moves;
+    matchesEl.textContent = matchedCount;
+    const best = loadBest();
+    bestEl.textContent = best !== null ? best : '--';
+    statusEl.textContent = 'Flip two cards at a time to find matching pairs.';
+    render();
+}
+
+function render() {
+    boardEl.innerHTML = '';
+    cards.forEach(card => {
+        const div = document.createElement('div');
+        div.className = 'mm-card' + (card.isMatched ? ' matched' : '');
+        const face = document.createElement('div');
+        face.className = 'face' + (!card.isFlipped && !card.isMatched ? ' hiddenface' : '');
+        face.textContent = (card.isFlipped || card.isMatched) ? card.emoji : '❓';
+        div.appendChild(face);
+        div.addEventListener('click', () => flipCard(card.id));
+        boardEl.appendChild(div);
+    });
+}
+
+function flipCard(id) {
+    if (lock) return;
+    const card = cards.find(c => c.id === id);
+    if (!card || card.isFlipped || card.isMatched) return;
+
+    card.isFlipped = true;
+    flipped.push(card);
+    render();
+
+    if (flipped.length === 2) {
+        moves++;
+        movesEl.textContent = moves;
+        lock = true;
+        const [a, b] = flipped;
+        if (a.emoji === b.emoji) {
+            a.isMatched = true;
+            b.isMatched = true;
+            matchedCount++;
+            matchesEl.textContent = matchedCount;
+            flipped = [];
+            lock = false;
+            render();
+            if (matchedCount === EMOJIS.length) finishGame();
+        } else {
+            setTimeout(() => {
+                a.isFlipped = false;
+                b.isFlipped = false;
+                flipped = [];
+                lock = false;
+                render();
+            }, 700);
+        }
+    }
+}
+
+function finishGame() {
+    const best = loadBest();
+    if (best === null || moves < best) {
+        saveBest(moves);
+        bestEl.textContent = moves;
+        statusEl.textContent = `🎉 New best! You finished in ${moves} moves.`;
+    } else {
+        statusEl.textContent = `🎉 Solved in ${moves} moves! Best is ${best}.`;
+    }
+}
+
+document.getElementById('restartBtn').addEventListener('click', init);
+
+init();
+</script>
+</body>
+</html>

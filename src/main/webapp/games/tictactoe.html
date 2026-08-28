@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic Tac Toe - Casual Games Arcade</title>
+<link rel="stylesheet" href="../css/style.css">
+<style>
+.ttt-board {
+    display: grid;
+    grid-template-columns: repeat(3, 100px);
+    grid-template-rows: repeat(3, 100px);
+    gap: 8px;
+    margin-top: 10px;
+}
+.ttt-cell {
+    background: #1b1e2b;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.6rem;
+    font-weight: 700;
+    cursor: pointer;
+    user-select: none;
+    transition: background 0.15s;
+}
+.ttt-cell:hover { background: #262b3e; }
+.ttt-cell.x { color: #59c3ff; }
+.ttt-cell.o { color: #ff7a59; }
+.status-line { font-size: 1.15rem; margin-top: 16px; min-height: 28px; }
+.mode-toggle { display:flex; gap:10px; margin-top: 6px; }
+.mode-toggle button {
+    background: #1b1e2b; color: #f1f2f6; border: 1px solid rgba(255,255,255,0.1);
+    padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 0.85rem;
+}
+.mode-toggle button.active { background: linear-gradient(135deg, #ff7a59, #59c3ff); color: #12141c; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="game-page">
+    <a class="back-link" href="../">&larr; Back to Arcade</a>
+    <h1>❌⭕ Tic Tac Toe</h1>
+
+    <div class="mode-toggle">
+        <button id="mode2p" class="active">2 Players</button>
+        <button id="modeCpu">Vs Computer</button>
+    </div>
+
+    <div class="ttt-board" id="board"></div>
+    <p class="status-line" id="status">Player X's turn</p>
+    <button class="control-btn" id="restartBtn">Restart</button>
+    <p class="hint">Get three in a row - horizontally, vertically, or diagonally - to win.</p>
+</div>
+
+<script>
+const boardEl = document.getElementById('board');
+const statusEl = document.getElementById('status');
+let cells, current, gameActive, vsCpu = false;
+
+const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+];
+
+function init() {
+    cells = Array(9).fill(null);
+    current = 'X';
+    gameActive = true;
+    render();
+    statusEl.textContent = `Player ${current}'s turn`;
+}
+
+function render() {
+    boardEl.innerHTML = '';
+    cells.forEach((val, idx) => {
+        const div = document.createElement('div');
+        div.className = 'ttt-cell' + (val ? ' ' + val.toLowerCase() : '');
+        div.textContent = val || '';
+        div.addEventListener('click', () => handleMove(idx));
+        boardEl.appendChild(div);
+    });
+}
+
+function handleMove(idx) {
+    if (!gameActive || cells[idx]) return;
+    cells[idx] = current;
+    render();
+
+    const winLine = checkWin(current);
+    if (winLine) return endGame(`Player ${current} wins! 🎉`);
+    if (cells.every(c => c)) return endGame("It's a draw!");
+
+    current = current === 'X' ? 'O' : 'X';
+    statusEl.textContent = `Player ${current}'s turn`;
+
+    if (vsCpu && current === 'O' && gameActive) {
+        setTimeout(cpuMove, 400);
+    }
+}
+
+function cpuMove() {
+    if (!gameActive) return;
+    // try to win, then block, then take center/corner/random
+    let move = findBestCpuMove();
+    handleMove(move);
+}
+
+function findBestCpuMove() {
+    // 1. win if possible
+    for (const line of WIN_LINES) {
+        const move = lineNeedsOne(line, 'O');
+        if (move !== -1) return move;
+    }
+    // 2. block opponent
+    for (const line of WIN_LINES) {
+        const move = lineNeedsOne(line, 'X');
+        if (move !== -1) return move;
+    }
+    // 3. center
+    if (!cells[4]) return 4;
+    // 4. corners
+    const corners = [0,2,6,8].filter(i => !cells[i]);
+    if (corners.length) return corners[Math.floor(Math.random()*corners.length)];
+    // 5. any
+    const open = cells.map((c,i)=>c?null:i).filter(i=>i!==null);
+    return open[Math.floor(Math.random()*open.length)];
+}
+
+function lineNeedsOne(line, player) {
+    const vals = line.map(i => cells[i]);
+    const playerCount = vals.filter(v => v === player).length;
+    const emptyCount = vals.filter(v => v === null).length;
+    if (playerCount === 2 && emptyCount === 1) {
+        return line[vals.indexOf(null)];
+    }
+    return -1;
+}
+
+function checkWin(player) {
+    return WIN_LINES.find(line => line.every(i => cells[i] === player));
+}
+
+function endGame(message) {
+    gameActive = false;
+    statusEl.textContent = message;
+}
+
+document.getElementById('restartBtn').addEventListener('click', init);
+document.getElementById('mode2p').addEventListener('click', () => {
+    vsCpu = false;
+    document.getElementById('mode2p').classList.add('active');
+    document.getElementById('modeCpu').classList.remove('active');
+    init();
+});
+document.getElementById('modeCpu').addEventListener('click', () => {
+    vsCpu = true;
+    document.getElementById('modeCpu').classList.add('active');
+    document.getElementById('mode2p').classList.remove('active');
+    init();
+});
+
+init();
+</script>
+</body>
+</html>

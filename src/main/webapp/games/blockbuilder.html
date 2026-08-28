@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Block Builder - Casual Games Arcade</title>
+<link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+<div class="game-page">
+    <a class="back-link" href="../">&larr; Back to Arcade</a>
+    <h1>🧱 Block Builder</h1>
+    <div class="scoreboard">
+        <span>Height: <b id="score">0</b></span>
+        <span>Best: <b id="best">0</b></span>
+    </div>
+    <canvas id="board" width="360" height="520"></canvas>
+    <button class="control-btn" id="restartBtn">Restart</button>
+    <p class="hint">Click, tap, or press Space to drop the moving block. Line it up with the block below - the overhang gets sliced off. Miss completely and it's game over!</p>
+</div>
+
+<script>
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const BLOCK_H = 26;
+const VISIBLE_ROWS = Math.floor(H / BLOCK_H);
+
+let stack, moving, cameraOffset, score, best, gameOver, speed, colors;
+
+function loadBest() { return parseInt(localStorage.getItem('block_best') || '0', 10); }
+function saveBest(v) { localStorage.setItem('block_best', String(v)); }
+
+function randColor() {
+    const hues = [355, 200, 40, 280, 150];
+    const h = hues[Math.floor(Math.random()*hues.length)];
+    return `hsl(${h}, 70%, 58%)`;
+}
+
+function init() {
+    stack = [{ x: W/2 - 80, w: 160, color: randColor() }]; // base block, centered
+    score = 0;
+    best = loadBest();
+    gameOver = false;
+    cameraOffset = 0;
+    speed = 2.4;
+    spawnMoving();
+    document.getElementById('score').textContent = score;
+    document.getElementById('best').textContent = best;
+    requestAnimationFrame(loop);
+}
+
+function spawnMoving() {
+    const top = stack[stack.length - 1];
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    moving = {
+        x: dir === 1 ? -top.w : W,
+        w: top.w,
+        dir: dir,
+        color: randColor()
+    };
+}
+
+function currentTopY(rowIndex) {
+    // row 0 is the base, drawn at bottom
+    return H - (rowIndex + 1) * BLOCK_H + cameraOffset;
+}
+
+function drop() {
+    if (gameOver) return;
+    const top = stack[stack.length - 1];
+    const left = Math.max(top.x, moving.x);
+    const right = Math.min(top.x + top.w, moving.x + moving.w);
+    const overlap = right - left;
+
+    if (overlap <= 4) {
+        return endGame();
+    }
+
+    stack.push({ x: left, w: overlap, color: moving.color });
+    score++;
+    document.getElementById('score').textContent = score;
+    speed = Math.min(speed + 0.15, 7);
+
+    // scroll camera up once tower grows past a certain height on screen
+    if (stack.length * BLOCK_H > H * 0.6) {
+        cameraOffset += BLOCK_H;
+    }
+
+    spawnMoving();
+}
+
+function endGame() {
+    gameOver = true;
+    if (score > best) {
+        best = score;
+        saveBest(best);
+        document.getElementById('best').textContent = best;
+    }
+}
+
+function update() {
+    if (gameOver) return;
+    moving.x += moving.dir * speed;
+    if (moving.x <= -moving.w * 0.4 || moving.x + moving.w >= W + moving.w * 0.4) {
+        moving.dir *= -1;
+    }
+}
+
+function draw() {
+    ctx.fillStyle = '#0c0e15';
+    ctx.fillRect(0, 0, W, H);
+
+    // draw stack
+    stack.forEach((b, i) => {
+        const y = currentTopY(i);
+        if (y > H || y < -BLOCK_H) return;
+        ctx.fillStyle = b.color;
+        ctx.fillRect(b.x, y, b.w, BLOCK_H - 2);
+    });
+
+    // draw moving block
+    if (!gameOver) {
+        const y = currentTopY(stack.length);
+        ctx.fillStyle = moving.color;
+        ctx.fillRect(moving.x, y, moving.w, BLOCK_H - 2);
+    }
+
+    if (gameOver) {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = '#f1f2f6';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 26px Segoe UI';
+        ctx.fillText('Tower Collapsed!', W/2, H/2 - 10);
+        ctx.font = '16px Segoe UI';
+        ctx.fillText('Press Restart to try again', W/2, H/2 + 20);
+    }
+}
+
+function loop() {
+    update();
+    draw();
+    if (!gameOver) requestAnimationFrame(loop);
+}
+
+canvas.addEventListener('click', drop);
+canvas.addEventListener('touchstart', (e) => { e.preventDefault(); drop(); });
+document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); drop(); }
+});
+document.getElementById('restartBtn').addEventListener('click', init);
+
+init();
+</script>
+</body>
+</html>
