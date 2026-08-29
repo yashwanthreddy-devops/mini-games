@@ -16,6 +16,9 @@ pipeline {
             }
         }
         stage('DEPLOY'){
+            input{
+                    message 'Need approval to proceed'
+                }
             steps{
                 deploy adapters: [tomcat9(alternativeDeploymentContext: '', credentialsId: 'gameapp', path: '', url: 'http://54.196.43.133:8080/')], contextPath: 'gameapp', war: 'target/*.war'
             }
